@@ -24,7 +24,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<jasperreports.version>7.1.0</jasperreports.version>
-		<awssdk.version>2.55.11</awssdk.version>
+		<awssdk.version>2.60.4</awssdk.version>
 	</properties>
 
 	<dependencyManagement>
