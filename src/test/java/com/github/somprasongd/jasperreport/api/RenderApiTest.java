@@ -159,7 +159,7 @@ class RenderApiTest {
 
     @Test
     void jasperReports6FormatIsRejectedWithAHelpfulMessage() throws Exception {
-        // JasperReports 7 cannot read 6.x-format JRXML (7.0.8 and 7.1.0; verified with real production files too)
+        // JasperReports 7 cannot read 6.x-format JRXML (7.0.8 to 7.1.1; verified with real production files too)
         mvc.perform(render("""
                         {"mainReport":{"url":"old6/legacy_demo.jrxml"},"parameters":[{"name":"hn","value":"HN001"}]}"""))
                 .andExpect(status().isUnprocessableEntity())

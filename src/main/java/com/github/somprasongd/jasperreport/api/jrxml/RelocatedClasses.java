@@ -8,10 +8,10 @@ import java.util.Set;
 /**
  * JasperReports classes that JR 7 moved to another package when it split the engine into modules (data sources to
  * {@code json}/{@code poi}, the PDF exporter to {@code pdf}, charts to {@code charts}, ...) or removed (the old renderer and
- * exporter-parameter classes), found by comparing the 6.21.5 jar with the 7.0.8 modules and checked again against 7.1.0,
- * which moved the classes of the OpenPDF 1 producer to {@code pdf.classic} and renamed its {@code Classic*} classes to
- * {@code Standard*} in {@code pdf.classic.producer}. A report expression that names one of them by its old name does not
- * compile on JR 7.
+ * exporter-parameter classes), found by comparing the 6.21.5 jar with the 7.0.8 modules and checked again against 7.1.0
+ * and 7.1.1: 7.1.0 moved the classes of the OpenPDF 1 producer to {@code pdf.classic} and renamed its {@code Classic*}
+ * classes to {@code Standard*} in {@code pdf.classic.producer}. A report expression that names one of them by its old name
+ * does not compile on JR 7.
  */
 final class RelocatedClasses {
 

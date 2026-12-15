@@ -3,10 +3,10 @@ package com.github.somprasongd.jasperreport.api.jrxml;
 import java.util.Set;
 
 /**
- * {@code net.sf.jasperreports.*} properties that JR 6.21.5 knows and JR 7.1.0 no longer does, found by collecting every such
- * string from the 6.21.5 jar and the 7.0.8 modules and keeping what only the first has (7.1.0 removed nothing more). None of
- * them was renamed (no 7.0.8-only property matches a removed one), they went away with their feature: the map component, the
- * interactive header toolbar, the SWF exporter, query executers for languages JR 7 dropped, XML parser settings of the old
+ * {@code net.sf.jasperreports.*} properties that JR 6.21.5 knows and JR 7.1.1 no longer does, found by collecting every such
+ * string from the 6.21.5 jar and the 7.0.8 modules and keeping what only the first has (7.1.0 and 7.1.1 removed nothing more).
+ * None of them was renamed (no 7.0.8-only property matches a removed one), they went away with their feature: the map component,
+ * the interactive header toolbar, the SWF exporter, query executers for languages JR 7 dropped, XML parser settings of the old
  * digester. A property in a JRXML that is not listed here may still be ignored by JR 7: the list is evidence, not a guarantee.
  */
 final class RemovedProperties {
@@ -67,7 +67,7 @@ final class RemovedProperties {
             return "JR 7 has no query executer for that language";
         }
         if (KEYS.contains(name)) {
-            return "JR 7.1.0 does not read it any more";
+            return "JR 7.1.1 does not read it any more";
         }
         return null;
     }

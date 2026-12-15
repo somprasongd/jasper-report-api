@@ -5,13 +5,13 @@ REST API สำหรับสร้างรายงาน PDF จาก Jaspe
 - รับ JRXML จาก **โฟลเดอร์ที่ mount ไว้** หรือ **S3-compatible storage** (rustfs, MinIO, AWS S3) หรือ URL ของ host ที่อนุญาตไว้
 - **การเชื่อมต่อ DB อยู่ที่ API** — client ส่งแค่ชื่อ datasource (`opd`, `ipd`, ...) ไม่ส่ง JDBC URL/รหัสผ่าน
 - รองรับ **ฟอนต์ไทย** (TH Sarabun New ฝังใน PDF), **barcode** (Code128, Code39, EAN, PDF417, ...) และ **QR code** (รวมข้อความภาษาไทย)
-- JasperReports **7.1.0**, Java 21, Spring Boot 4.1
+- JasperReports **7.1.1**, Java 21, Spring Boot 4.1
 - API key, จำกัดจำนวน render พร้อมกัน/เวลา/จำนวนหน้า, metrics (Prometheus), health/readiness, JSON error แบบ RFC 9457
 - รูปแบบ request เข้ากันได้กับ `jasperreports-pdf` (`POST /api/v1/jasper/generate` ยังใช้ได้)
 
 เอกสารออกแบบและเหตุผลของแต่ละข้อตัดสินใจ: [docs/design/jasper-report-api-design.md](docs/design/jasper-report-api-design.md)
 
-> **ข้อสำคัญ:** JasperReports 7.1.0 **อ่าน JRXML รูปแบบของ 6.x ไม่ได้** (ทดสอบแล้วกับไฟล์จริง) ต้องเปิดแล้วบันทึกใหม่ด้วย Jaspersoft Studio 7 ก่อน — ดู [การเขียน/แปลง JRXML](#การเขียนและแปลง-jrxml)
+> **ข้อสำคัญ:** JasperReports 7.1.1 **อ่าน JRXML รูปแบบของ 6.x ไม่ได้** (ทดสอบแล้วกับไฟล์จริง) ต้องเปิดแล้วบันทึกใหม่ด้วย Jaspersoft Studio 7 ก่อน — ดู [การเขียน/แปลง JRXML](#การเขียนและแปลง-jrxml)
 
 ---
 
@@ -569,7 +569,7 @@ Driver ที่อยู่ในส่วน `<dependencies>` ของ [pom.x
 
 ### ต้องเป็น JRXML ของ JasperReports 7
 
-รูปแบบใหม่ (ไม่มี namespace, ใช้ `<element kind="...">`) — แปลงไฟล์เก่าด้วย [`/convert`](#แปลง-jrxml-6x--7) หรือเปิดใน **Jaspersoft Studio 7** แล้วบันทึกใหม่ ถ้าส่งไฟล์รูปแบบ 6.x มา API ตอบ `422 REPORT_COMPILE_FAILED` พร้อมคำแนะนำนี้ (ทดสอบแล้ว: `medical_certificate.jrxml` ของ `jasperreports-generater` อ่านด้วย 7.0.8 และ 7.1.0 ไม่ได้) ตัวอย่างที่ใช้ได้อยู่ใน [samples/reports/demo/](samples/reports/demo/)
+รูปแบบใหม่ (ไม่มี namespace, ใช้ `<element kind="...">`) — แปลงไฟล์เก่าด้วย [`/convert`](#แปลง-jrxml-6x--7) หรือเปิดใน **Jaspersoft Studio 7** แล้วบันทึกใหม่ ถ้าส่งไฟล์รูปแบบ 6.x มา API ตอบ `422 REPORT_COMPILE_FAILED` พร้อมคำแนะนำนี้ (ทดสอบแล้ว: `medical_certificate.jrxml` ของ `jasperreports-generater` อ่านด้วย 7.0.8 ถึง 7.1.1 ไม่ได้) ตัวอย่างที่ใช้ได้อยู่ใน [samples/reports/demo/](samples/reports/demo/)
 
 ### แปลง JRXML 6.x → 7
 
@@ -587,7 +587,7 @@ API_KEY=$KEY scripts/jrxml-upgrade.sh medical_certificate.jrxml
 - ไฟล์ที่เป็นรูปแบบ 7 อยู่แล้วถูกส่งคืนตามเดิม (`alreadyCurrent: true`)
 - นิพจน์ (`CDATA`), `uuid` และ comment คงเดิมทุกตัวอักษร; แปลงชื่อ/ค่าของ attribute ที่เปลี่ยนใน 7 ให้ เช่น `isBold` → `bold`, `isStretchWithOverflow="true"` → `textAdjust="StretchHeight"`, ขอบแบบเก่า → pen, ทิศทาง barcode `0/90/180/270` → `up/left/down/right`
 - **ส่วนที่แปลงให้ไม่ได้จะไม่ถูกทิ้งเงียบๆ** — อยู่ใน `warnings` พร้อมตำแหน่ง (เช่น `title/band/pieChart[1]: ...`) และ element นั้นถูกแทนด้วย `<!-- not converted: ... -->` ในผลลัพธ์ ได้แก่ chart (API นี้ไม่มี `jasperreports-charts`), `map`, `sort`, `spiderChart`, `iconLabel`, report part, barbecue (แปลงเป็น `kind="barbecue"` แต่ต้องเพิ่ม jar ของ barbecue เอง), query language ที่ JR 7 โหลดไม่ได้ (เช่น `plsql`)
-- **property ที่ JR 7 เลิกอ่าน:** `<property name="net.sf.jasperreports....">` ที่ JR 6.21.5 รู้จักแต่ JR 7.1.0 ไม่มีแล้ว (เช่น `components.map.*`, `export.swf.ignore.size`, `query.executer.factory.plsql`) จะถูกเก็บไว้ในผลลัพธ์แต่มี warning ว่าไม่มีผล รายการนี้ได้จากการเทียบ jar สองเวอร์ชัน (ไม่มี property ไหนเปลี่ยนชื่อ มีแต่เลิกไปพร้อมฟีเจอร์) property ที่ไม่อยู่ในรายการอาจยังถูกเมินใน 7 ก็ได้ — เป็นหลักฐาน ไม่ใช่การรับประกัน
+- **property ที่ JR 7 เลิกอ่าน:** `<property name="net.sf.jasperreports....">` ที่ JR 6.21.5 รู้จักแต่ JR 7.1.1 ไม่มีแล้ว (เช่น `components.map.*`, `export.swf.ignore.size`, `query.executer.factory.plsql`) จะถูกเก็บไว้ในผลลัพธ์แต่มี warning ว่าไม่มีผล รายการนี้ได้จากการเทียบ jar สองเวอร์ชัน (ไม่มี property ไหนเปลี่ยนชื่อ มีแต่เลิกไปพร้อมฟีเจอร์) property ที่ไม่อยู่ในรายการอาจยังถูกเมินใน 7 ก็ได้ — เป็นหลักฐาน ไม่ใช่การรับประกัน
 - คลาสของ JasperReports ที่ย้ายที่หรือไม่มีใน 7 และถูกอ้างใน expression/import (เช่น `net.sf.jasperreports.engine.data.JsonDataSource` → `net.sf.jasperreports.json.data.JsonDataSource`) จะถูก **เตือนแต่ไม่ถูกแก้ให้** เพราะ expression คือโค้ดของคุณ
 - **ขนาดตัวอักษรใน `<reportFont>`:** JR 6.17–6.21 ไม่อ่านค่า `size` ของ `reportFont` ข้อความที่ใช้ฟอนต์นั้นจึงเคยออกเป็นขนาดเริ่มต้น (10pt) ตัวแปลงแปลง `reportFont` เป็น style และ**ใช้ขนาดที่ประกาศไว้** (`fontSize`) ตามที่ผู้ออกแบบตั้งใจและตามที่ Jaspersoft Studio 7 แสดง พร้อม warning ต่อ reportFont ที่มี `size` เพราะหน้าตาจะต่างจากที่เคยพิมพ์ใน 6.x ถ้าอยากได้หน้าตาเดิม ให้ลบ `fontSize` ออกจาก style นั้น
 - ถ้าผลลัพธ์ยังโหลดใน JasperReports 7 ไม่ได้ จะมี warning บอกท้ายรายการ
@@ -836,7 +836,7 @@ make run         # รันในเครื่อง — ตั้ง DB/key 
 | `type` ของ parameter | บังคับ | บังคับ | ไม่บังคับ | ไม่ |
 | เวลา/timestamp | ต้องมี offset (`Z`) | ไม่มี offset (`'Z'` = literal) | รับทั้งสองแบบ; ไม่มี offset = เขตเวลา `Asia/Bangkok`; `Z` = UTC | ตรวจ generater ที่ส่ง `...Z` แต่หมายถึงเวลาท้องถิ่น |
 | `datasource` ผิด | ตกไปใช้ IPD | — | 400 | ถ้าเคยส่งค่าผิดแล้วได้ IPD ต้องแก้ |
-| JRXML | 6.20.6 | 6.17.0 | **7.1.0 — ต้องแปลงไฟล์** | ทีมทำรายงานแปลงด้วย Jaspersoft Studio 7 |
+| JRXML | 6.20.6 | 6.17.0 | **7.1.1 — ต้องแปลงไฟล์** | ทีมทำรายงานแปลงด้วย Jaspersoft Studio 7 |
 | ฟอนต์ | หลายฟอนต์ (ไม่มี license) | TH Sarabun | **TH Sarabun New เท่านั้น** | แก้ `fontName` ใน JRXML |
 | `IMAGE_DIR` | `images/` ส่วนกลาง | — | `assets/` ในโฟลเดอร์รายงาน (หรือ `report.sources.images-dir`) | ย้ายรูปหรือตั้ง `images-dir` |
 | `SUBREPORT_DIR` | ใช้ได้ | ใช้ได้ | ใช้ได้ (หรือ `SUBREPORTS`) | ไม่ |

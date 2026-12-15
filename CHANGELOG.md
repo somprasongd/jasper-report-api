@@ -7,6 +7,9 @@ Add entries under `## [Unreleased]` as you work; `make release` moves them into 
 
 ## [Unreleased]
 
+### Changed
+- JasperReports 7.1.1 (was 7.1.0) and Spring Boot 4.1.3 (was 4.1.2). 7.1.1 adds page backcolor for report templates; nothing that `POST /api/v1/reports/convert` reports on changed.
+
 ## [0.5.1] - 2026-12-15
 
 ### Changed

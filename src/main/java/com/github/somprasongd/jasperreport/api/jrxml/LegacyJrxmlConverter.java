@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  * be migrated without opening each one in Jaspersoft Studio 7.
  *
  * <p>It is an XML to XML transformation on the JDK's own APIs, driven by what JR 6.21's {@code JRXmlDigester} reads and
- * what JR 7.1.0's Jackson mapping accepts. Nothing is dropped silently: every attribute or element that has no JR 7
+ * what JR 7.1.1's Jackson mapping accepts. Nothing is dropped silently: every attribute or element that has no JR 7
  * counterpart, and every construct the converter does not know (charts, maps, ...), ends up in
  * {@link Result#warnings()} with a locator such as {@code title/band/crosstab[2]}; an unconvertible element is replaced
  * by an XML comment so its place in the band stays visible. Expression text is copied as is (CDATA stays CDATA).
