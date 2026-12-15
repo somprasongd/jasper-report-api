@@ -7,6 +7,8 @@ Add entries under `## [Unreleased]` as you work; `make release` moves them into 
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-15
+
 ### Changed
 - JasperReports 7.1.1 (was 7.1.0) and Spring Boot 4.1.3 (was 4.1.2). 7.1.1 adds page backcolor for report templates; nothing that `POST /api/v1/reports/convert` reports on changed.
 
@@ -93,7 +95,8 @@ First release.
 - Docker image and a one-command demo (`make dev-up`) with PostgreSQL sample data and rustfs.
 - Release workflow: a `v*` tag builds the jar, publishes the image to GHCR and creates a GitHub Release.
 
-[Unreleased]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.3.0...v0.4.0
