@@ -7,6 +7,8 @@ Add entries under `## [Unreleased]` as you work; `make release` moves them into 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
 ### Changed
 - JasperReports 7.1.0 (was 7.0.8): a DPI setting for report templates, and the PDF exporter is split into a new `jasperreports-pdf-core` module (PDF export still runs on the classic OpenPDF 1 producer).
 - `POST /api/v1/reports/convert`: 24 of the class names it reported as "moved" no longer exist in JasperReports 7.1.0 (the classes of the PDF producer); the warnings now name the 7.1.0 classes.
@@ -88,7 +90,8 @@ First release.
 - Docker image and a one-command demo (`make dev-up`) with PostgreSQL sample data and rustfs.
 - Release workflow: a `v*` tag builds the jar, publishes the image to GHCR and creates a GitHub Release.
 
-[Unreleased]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.2.0...v0.3.0
