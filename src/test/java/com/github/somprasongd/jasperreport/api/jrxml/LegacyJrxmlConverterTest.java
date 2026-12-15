@@ -349,6 +349,19 @@ class LegacyJrxmlConverterTest {
     }
 
     @Test
+    void thePdfClassesThatJr710MovedAgainAreNamedWithTheirJr710Name() {
+        String source = Jrxml6Fixtures.read("subreports_sub.jrxml")
+                .replace("<![CDATA[\"row \" + $F{qty}]]>", "<![CDATA[net.sf.jasperreports.export.pdf.classic.ClassicPdfProducer.class.getName()"
+                        + " + net.sf.jasperreports.engine.export.XmpWriter.class.getName()]]>");
+        Result r = new LegacyJrxmlConverter().convert(source);
+        assertThat(r.warnings()).hasSize(2);
+        assertThat(r.warnings()).anySatisfy(w -> assertThat(w).contains("net.sf.jasperreports.export.pdf.classic.ClassicPdfProducer",
+                "net.sf.jasperreports.pdf.classic.producer.StandardPdfProducer", "jasperreports-pdf, included in this API"));
+        assertThat(r.warnings()).anySatisfy(w -> assertThat(w).contains("net.sf.jasperreports.engine.export.XmpWriter",
+                "net.sf.jasperreports.pdf.classic.XmpWriter"));
+    }
+
+    @Test
     void unknownAttributesAndElementsAreNeverDroppedSilently() {
         String source = Jrxml6Fixtures.read("basic_legacy.jrxml")
                 .replace("<reportElement key=\"greeting-label\"", "<reportElement bogus=\"1\" key=\"greeting-label\"")

@@ -38,7 +38,7 @@
 | D6 | Cache/version | ใช้ ETag (S3) / mtime+size (ไฟล์) ของต้นทางเป็น version; เก็บ `JasperReport` ใน memory; ไม่ใช้ `modified_at` จาก client (รับแต่ไม่สนใจ) |
 | D7 | Subreport | ทั้งแบบใหม่ `SUBREPORTS` (Map ของ report ที่ compile แล้ว) และแบบเดิม `SUBREPORT_DIR` |
 | D8 | Parameter | แปลงตามชนิดที่ประกาศใน JRXML; `type` จาก client เป็น optional (เข้ากันได้กับ pdf) |
-| D9 | Engine | **JasperReports 7.0.8** (ยืนยันแล้ว 2026-10-06) — JRXML รูปแบบ 6.x ต้องแปลงก่อนใช้ (ดู §13, Q1) |
+| D9 | Engine | **JasperReports 7.1.0** (เริ่มจาก 7.0.8 ยืนยันแล้ว 2026-10-06; อัปเกรด 2026-12-15) — JRXML รูปแบบ 6.x ต้องแปลงก่อนใช้ (ดู §13, Q1) |
 | D10 | ฟอนต์ | ใช้ font extension **TH Sarabun New เท่านั้น** (GPL-2.0+ พร้อม font embedding exception) jar `jasper-report-api-thai-fonts`; ไม่รวม TH SarabunPSK และฟอนต์ที่ไม่มีเอกสาร license |
 | D11 | Barcode/QR | ใช้ component ของ JasperReports (`jasperreports-barcode4j`: Code128/39, EAN, PDF417, DataMatrix, QRCode) แทนการใช้ฟอนต์ barcode |
 | D12 | ความทนทาน | จำกัด concurrency, timeout, query timeout, จำนวนหน้า, virtualizer สำหรับรายงานใหญ่; โหมด async สำหรับงานยาว (phase 2) |
@@ -687,6 +687,7 @@ phase 1 ทำ http(s) แบบ "ไฟล์เดียว" ซึ่ง **�
 - **ตรวจจาก engine จริง ไม่ใช่จากความจำ:** loader ของ JR 7.0.8 ปฏิเสธ attribute/element ที่ไม่รู้จัก (`UnrecognizedPropertyException`) แต่บางตำแหน่งที่ผิดที่ถูกทิ้งเงียบ (เช่น `<import value="x"/>` โหลดเป็น import ว่าง, `<style>` ซ้อนใน `conditionalStyle`) จึงมีเทสต์ round trip ผ่าน `JRXmlWriter` แยกต่างหาก "โหลดได้" อย่างเดียวพิสูจน์ไม่ได้
 - **ไม่ทิ้งเงียบ:** เทสต์ฉีด attribute และ child ที่ไม่รู้จักเข้าทุก element ของ fixture ทุกไฟล์ ต้องมี warning ทุกครั้ง; element ที่แปลงไม่ได้ถูกแทนด้วย `<!-- not converted: ตำแหน่ง -->`
 - **รายชื่อคลาสที่ย้าย/หายใน 7** (`RelocatedClasses`) ได้จากการ diff jar 6.21.5 กับโมดูลของ 7.0.8 — เตือนอย่างเดียว ไม่เขียน expression ใหม่
+- **ตรวจตารางซ้ำกับ JR 7.1.0 (2026-12-15):** 7.1.0 แยกส่วนของ PDF exporter ออกเป็นโมดูลใหม่ `jasperreports-pdf-core` และย้ายคลาสของ producer แบบ OpenPDF 1 ไป `pdf.classic` (`Classic*` กลายเป็น `Standard*` ใน `pdf.classic.producer`) เมื่อเทียบทุกโมดูลของ 7.0.8 กับ 7.1.0 ชื่อปลายทางในตารางเปลี่ยน 24 รายการ (เฉพาะกลุ่ม PDF) — แก้แล้ว; `RemovedProperties` ไม่ต้องแก้ เพราะ 7.1.0 ไม่ได้ลบ property เพิ่มจาก 7.0.8
 - **`<reportFont>`:** JR 6.17–6.21 ไม่อ่าน `size` จาก `reportFont` (ข้อความจึงออก 10pt) ตัวแปลงรุ่นแรกรักษาผลนั้นไว้ แต่ตัดสินใจ (2026-10-07) เปลี่ยนเป็น**ใช้ขนาดที่ประกาศ** เพราะเป็นสิ่งที่ผู้ออกแบบตั้งใจและตรงกับที่ Studio 7 แสดง; หน้าตาจึงต่างจาก 6.x ได้ จึงมี warning ทุก reportFont ที่มี `size` และวิธีกลับไปแบบเดิมคือลบ `fontSize` ออกจาก style
 - **ผลตรวจกับรายงานจริงของนักพัฒนา (รันครั้งเดียว 2026-10-06 ไม่อยู่ใน repo เพราะเป็นไฟล์ลูกค้า):** 674 ไฟล์ซ้ำกันบางส่วน เหลือ 471 ไฟล์ต่างกัน แปลงได้ทุกไฟล์ 450 ไม่มี warning, 21 มี warning (14 `JsonDataSource` ย้ายที่, 3 ขนาด `reportFont`, 2 barbecue, 2 query `plsql`); โหลดใน JR 7 ได้ 467 (4 ที่ไม่ได้ทั้งหมดมี warning ไว้ก่อน); คอมไพล์ได้ 408 โดย 45 จาก 59 ที่ไม่ได้ก็ไม่ผ่านใน JR 6 เช่นกัน (ขาดคลาสช่วยของลูกค้า) อีก 14 คือ `JsonDataSource` ที่เตือนแล้ว
 - **เทียบ design ที่โหลดแล้ว:** dump ทุก property ของ JR 6.21.5 (ต้นฉบับ) กับ JR 7 (ผลแปลง) 467 รายงาน ราว 1.37 ล้านบรรทัด ต่างกัน 0 (ทดลองทำให้ตัวแปลงพิมพ์ `isBold` ผิด ไฟล์ต่าง 363 ไฟล์ จึงเชื่อได้ว่าเทสต์จับความผิดได้)

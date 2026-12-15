@@ -7,6 +7,12 @@ Add entries under `## [Unreleased]` as you work; `make release` moves them into 
 
 ## [Unreleased]
 
+### Changed
+- JasperReports 7.1.0 (was 7.0.8): a DPI setting for report templates, and the PDF exporter is split into a new `jasperreports-pdf-core` module (PDF export still runs on the classic OpenPDF 1 producer).
+- `POST /api/v1/reports/convert`: 24 of the class names it reported as "moved" no longer exist in JasperReports 7.1.0 (the classes of the PDF producer); the warnings now name the 7.1.0 classes.
+- Spring Boot 4.1.2 (was 4.1.1), AWS SDK 2.60.4 (was 2.55.11).
+- Build: Maven wrapper 3.10.2 (was 3.10.0); the Docker build stage uses `maven:3.10.0-eclipse-temurin-27` instead of `maven:3.9-eclipse-temurin-26`. The jar is still built for Java 21 and the image still runs on `eclipse-temurin:21-jre-noble`.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

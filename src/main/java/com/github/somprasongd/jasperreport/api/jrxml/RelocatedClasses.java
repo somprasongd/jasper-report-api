@@ -8,8 +8,10 @@ import java.util.Set;
 /**
  * JasperReports classes that JR 7 moved to another package when it split the engine into modules (data sources to
  * {@code json}/{@code poi}, the PDF exporter to {@code pdf}, charts to {@code charts}, ...) or removed (the old renderer and
- * exporter-parameter classes), found by comparing the 6.21.5 jar with the 7.0.8 modules. A report expression that names one
- * of them by its old name does not compile on JR 7.
+ * exporter-parameter classes), found by comparing the 6.21.5 jar with the 7.0.8 modules and checked again against 7.1.0,
+ * which moved the classes of the OpenPDF 1 producer to {@code pdf.classic} and renamed its {@code Classic*} classes to
+ * {@code Standard*} in {@code pdf.classic.producer}. A report expression that names one of them by its old name does not
+ * compile on JR 7.
  */
 final class RelocatedClasses {
 
@@ -109,13 +111,13 @@ final class RelocatedClasses {
             engine.export.JsonExporterContext json.export.JsonExporterContext
             engine.export.JsonMetadataExporter json.export.JsonMetadataExporter
             engine.export.LineBreaksPdfTextRenderer pdf.LineBreaksPdfTextRenderer
-            engine.export.PdfGlyphGraphics2D pdf.PdfGlyphGraphics2D
-            engine.export.PdfGlyphRenderer pdf.PdfGlyphRenderer
+            engine.export.PdfGlyphGraphics2D pdf.classic.PdfGlyphGraphics2D
+            engine.export.PdfGlyphRenderer pdf.classic.PdfGlyphRenderer
             engine.export.PdfTextRenderer pdf.PdfTextRenderer
-            engine.export.PdfXmpCreator pdf.PdfXmpCreator
+            engine.export.PdfXmpCreator pdf.classic.PdfXmpCreator
             engine.export.SimpleAbstractPdfTextRenderer pdf.SimpleAbstractPdfTextRenderer
             engine.export.SimplePdfTextRenderer pdf.SimplePdfTextRenderer
-            engine.export.XmpWriter pdf.XmpWriter
+            engine.export.XmpWriter pdf.classic.XmpWriter
             engine.export.type.PdfFieldBorderStyleEnum pdf.type.PdfFieldBorderStyleEnum
             engine.export.type.PdfFieldCheckTypeEnum pdf.type.PdfFieldCheckTypeEnum
             engine.export.type.PdfFieldTypeEnum pdf.type.PdfFieldTypeEnum
@@ -136,7 +138,7 @@ final class RelocatedClasses {
             engine.query.JsonQueryExecuterFactory json.query.JsonQueryExecuterFactory
             engine.query.XlsQueryExecuter poi.query.XlsQueryExecuter
             engine.query.XlsQueryExecuterFactory poi.query.XlsQueryExecuterFactory
-            engine.util.BreakIteratorSplitCharacter pdf.util.BreakIteratorSplitCharacter
+            engine.util.BreakIteratorSplitCharacter pdf.classic.BreakIteratorSplitCharacter
             engine.util.JRPdfaIccProfileNotFoundException pdf.util.JRPdfaIccProfileNotFoundException
             engine.util.JsonUtil json.util.JsonUtil
             engine.util.json.DefaultJsonQLExecuter json.util.DefaultJsonQLExecuter
@@ -178,26 +180,26 @@ final class RelocatedClasses {
             export.pdf.PdfTextField pdf.common.PdfTextField
             export.pdf.PdfTextRendererContext pdf.common.PdfTextRendererContext
             export.pdf.TextDirection pdf.common.TextDirection
-            export.pdf.classic.ClassicChunk pdf.classic.ClassicChunk
-            export.pdf.classic.ClassicDocument pdf.classic.ClassicDocument
-            export.pdf.classic.ClassicFontRecipient pdf.classic.ClassicFontRecipient
-            export.pdf.classic.ClassicImage pdf.classic.ClassicImage
-            export.pdf.classic.ClassicPdfContent pdf.classic.ClassicPdfContent
-            export.pdf.classic.ClassicPdfField pdf.classic.ClassicPdfField
-            export.pdf.classic.ClassicPdfFontMapper pdf.classic.ClassicPdfFontMapper
-            export.pdf.classic.ClassicPdfOutline pdf.classic.ClassicPdfOutline
-            export.pdf.classic.ClassicPdfProducer pdf.classic.ClassicPdfProducer
-            export.pdf.classic.ClassicPdfProducerFactory pdf.classic.ClassicPdfProducerFactory
-            export.pdf.classic.ClassicPdfStructure pdf.classic.ClassicPdfStructure
-            export.pdf.classic.ClassicPdfTextField pdf.classic.ClassicPdfTextField
-            export.pdf.classic.ClassicPdfUtils pdf.classic.ClassicPdfUtils
-            export.pdf.classic.ClassicPdfWriter pdf.classic.ClassicPdfWriter
-            export.pdf.classic.ClassicPhrase pdf.classic.ClassicPhrase
-            export.pdf.classic.ClassicRadioCheck pdf.classic.ClassicRadioCheck
-            export.pdf.classic.ClassicStructureEntry pdf.classic.ClassicStructureEntry
-            export.pdf.classic.ClassicTextChunk pdf.classic.ClassicTextChunk
-            export.pdf.classic.GlyphRendering pdf.classic.GlyphRendering
-            export.pdf.classic.PatchedPdfLibraryUnavailableException pdf.classic.PatchedPdfLibraryUnavailableException
+            export.pdf.classic.ClassicChunk pdf.classic.producer.StandardChunk
+            export.pdf.classic.ClassicDocument pdf.classic.producer.StandardDocument
+            export.pdf.classic.ClassicFontRecipient pdf.classic.producer.StandardFontRecipient
+            export.pdf.classic.ClassicImage pdf.classic.producer.StandardImage
+            export.pdf.classic.ClassicPdfContent pdf.classic.producer.StandardPdfContent
+            export.pdf.classic.ClassicPdfField pdf.classic.producer.StandardPdfField
+            export.pdf.classic.ClassicPdfFontMapper pdf.classic.producer.StandardPdfFontMapper
+            export.pdf.classic.ClassicPdfOutline pdf.classic.producer.StandardPdfOutline
+            export.pdf.classic.ClassicPdfProducer pdf.classic.producer.StandardPdfProducer
+            export.pdf.classic.ClassicPdfProducerFactory pdf.classic.producer.StandardPdfProducerFactory
+            export.pdf.classic.ClassicPdfStructure pdf.classic.producer.StandardPdfStructure
+            export.pdf.classic.ClassicPdfTextField pdf.classic.producer.StandardPdfTextField
+            export.pdf.classic.ClassicPdfUtils pdf.classic.producer.StandardPdfUtils
+            export.pdf.classic.ClassicPdfWriter pdf.classic.producer.StandardPdfWriter
+            export.pdf.classic.ClassicPhrase pdf.classic.producer.StandardPhrase
+            export.pdf.classic.ClassicRadioCheck pdf.classic.producer.StandardRadioCheck
+            export.pdf.classic.ClassicStructureEntry pdf.classic.producer.StandardStructureEntry
+            export.pdf.classic.ClassicTextChunk pdf.classic.producer.StandardTextChunk
+            export.pdf.classic.GlyphRendering pdf.classic.producer.GlyphRendering
+            export.pdf.classic.PatchedPdfLibraryUnavailableException pdf.classic.producer.PatchedPdfLibraryUnavailableException
             export.type.PdfPermissionsEnum pdf.type.PdfPermissionsEnum
             export.type.PdfPrintScalingEnum pdf.type.PdfPrintScalingEnum
             export.type.PdfVersionEnum pdf.type.PdfVersionEnum

@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * What JasperReports 7.0.8 makes of the converted reports: they load, compile, survive a round trip through
+ * What JasperReports 7.1.0 makes of the converted reports: they load, compile, survive a round trip through
  * {@code JRXmlWriter} (JR 7's loader is strict about unknown names but silently drops some misplaced content, so
  * "it loads" alone proves little) and render the text they should.
  */
