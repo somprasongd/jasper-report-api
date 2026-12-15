@@ -31,6 +31,8 @@ report:
     fill-timeout: 60s
     query-timeout: 30s
     max-pages: 500
+    max-spreadsheet-pages: 5000   # xlsx/csv of reports with ignorePagination="true"; 0 = no limit
+    max-elements-per-page: 10000  # texts, lines and images on an A4 page, a larger page in proportion; 0 = no limit
   export:
     csv-bom: true               # UTF-8 byte order mark at the start of CSV so Excel reads Thai
   virtualizer:                  # large reports: pages beyond max-pages-in-memory go to a swap file while filling

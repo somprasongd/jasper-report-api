@@ -60,15 +60,19 @@ public class RenderVirtualizers {
         }
     }
 
-    /** Never null; {@link Swap#virtualizer()} is null when virtualization is off or the swap file cannot be created. */
-    public Swap open() {
+    /**
+     * Never null; {@link Swap#virtualizer()} is null when virtualization is off or the swap file cannot be created.
+     *
+     * @param pageElements elements one page may hold before the fill is stopped; 0 = no limit
+     */
+    public Swap open(long pageElements) {
         if (!settings.enabled()) {
             return Swap.NONE;
         }
         try {
             Files.createDirectories(directory);
             JRSwapFile file = new JRSwapFile(directory.toString(), BLOCK_SIZE, MIN_GROW_COUNT);
-            return new Swap(new JRSwapFileVirtualizer(Math.max(1, settings.maxPagesInMemory()), file, true));
+            return new Swap(new PageGuard(Math.max(1, settings.maxPagesInMemory()), file, pageElements));
         } catch (IOException | RuntimeException e) {
             log.warn("Rendering without a virtualizer, swap file in {} cannot be created: {}", directory, e.getMessage());
             return Swap.NONE;

@@ -1,0 +1,15 @@
+<jasperReport name="calls_subreport" language="groovy" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d0001">
+	<property name="report.datasource" value="opd"/>
+	<parameter name="SUBREPORTS" class="java.util.Map"/>
+	<query language="sql"><![CDATA[select 1 as x]]></query>
+	<field name="x" class="java.lang.Integer"/>
+	<title height="120" splitType="Stretch">
+		<element kind="subreport" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d0002" x="0" y="0" width="555" height="60">
+			<parameter name="rows">
+				<expression><![CDATA[1]]></expression>
+			</parameter>
+			<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+			<expression><![CDATA[((net.sf.jasperreports.engine.JasperReport)$P{SUBREPORTS}.get("sub_own_fill_timeout"))]]></expression>
+		</element>
+	</title>
+</jasperReport>

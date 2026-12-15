@@ -148,6 +148,7 @@ Header ที่เกี่ยวข้อง: `X-API-Key` (บังคับ�
 | `RENDER_BUSY` | 503 + `Retry-After` | รอคิวเกินเวลา |
 | `RENDER_TIMEOUT` | 504 | fill เกิน timeout |
 | `PAGE_LIMIT_EXCEEDED` | 422 | เกินจำนวนหน้าที่กำหนด |
+| `PAGE_TOO_FULL` | 422 | หน้าเดียวมี element เกินที่กำหนด |
 | `DATABASE_ERROR` | 502 | SQL/connection ผิดพลาด |
 | `STORAGE_ERROR` | 502 | อ่าน S3 ไม่ได้ |
 | `INTERNAL_ERROR` | 500 | อื่นๆ |
@@ -371,7 +372,8 @@ log เฉพาะ **ชื่อและชนิด** ของ parameter �
 |---|---|---|
 | จำนวน render พร้อมกัน | `limits.max-concurrent-renders: 4` | `Semaphore`; รอเกิน `limits.queue-wait: 10s` → 503 + `Retry-After` |
 | เวลา fill | `limits.fill-timeout: 60s` | ใช้ governor ของ JasperReports (`net.sf.jasperreports.governor.timeout.*`) → 504 |
-| จำนวนหน้า | `limits.max-pages: 500` | governor `net.sf.jasperreports.governor.max.pages.*` → 422 |
+| จำนวนหน้า | `limits.max-pages: 500` | governor `net.sf.jasperreports.governor.max.pages.*` → 422; รายงาน `ignorePagination` ดู 21 |
+| element ต่อหน้า | `limits.max-elements-per-page: 10000` | นับระหว่าง fill (`PageGuard`) → 422 `PAGE_TOO_FULL` |
 | query timeout | `limits.query-timeout: 30s` | `net.sf.jasperreports.jdbc.query.timeout` (JDBC query executer) + `statement_timeout` ของ PostgreSQL |
 | หน่วยความจำ | virtualizer เมื่อเปิด `virtualizer.enabled` | `JRSwapFileVirtualizer` ลงดิสก์ชั่วคราว กัน OOM สำหรับรายงานหลายพันหน้า |
 | ขนาด JRXML ที่ดึง | `sources.max-bytes: 5MB` | ทั้ง S3 และ https |
@@ -592,7 +594,7 @@ implement ใน repo นี้เมื่อ 2026-10-06 ตามแผน §1
 6. **`/api/healthz` อยู่นอก `/v1`** เหมือนของเดิม; `GET /actuator/health/readiness` รวม datasource ทุกตัวและ S3
 7. **Locale ไม่ตั้งเป็น `th_TH`** (ดู §5.5) เพื่อไม่ให้ปีใน pattern วันที่เปลี่ยนเป็น พ.ศ. โดยไม่ตั้งใจ
 8. **Timestamp ที่ลงท้าย `Z` ตีความเป็น UTC** (ตาม RFC 3339 แบบ pdf) — ของ generater เดิม `'Z'` เป็นแค่ตัวอักษรและถูกอ่านเป็นเวลาท้องถิ่น
-9. **query timeout** ตั้งผ่าน property `net.sf.jasperreports.jdbc.query.timeout` ของ context ตอน fill (ยืนยันชื่อแล้วใน JR 7.0.8; ใช้ `Statement.setQueryTimeout` จึงใช้ได้กับทุก driver และครอบคลุม subreport) เกินแล้วตอบ 504 `QUERY_TIMEOUT`; PostgreSQL ยังมี `SET statement_timeout` ใน `connectionInitSql` ของ Hikari อีกชั้น (เฉพาะ URL ที่ขึ้นต้น `jdbc:postgresql:`); fill timeout และ max pages ใช้ governor ของ JasperReports (ทดสอบแล้วทั้งสามตัว)
+9. **query timeout** ตั้งผ่าน property `net.sf.jasperreports.jdbc.query.timeout` ของ context ตอน fill (ยืนยันชื่อแล้วใน JR 7.0.8; ใช้ `Statement.setQueryTimeout` จึงใช้ได้กับทุก driver และครอบคลุม subreport) เกินแล้วตอบ 504 `QUERY_TIMEOUT`; PostgreSQL ยังมี `SET statement_timeout` อีกชั้นทุกครั้งที่ยืม connection (เดิมอยู่ใน `connectionInitSql` ดู 21) (เฉพาะ URL ที่ขึ้นต้น `jdbc:postgresql:`); fill timeout และ max pages ใช้ governor ของ JasperReports (ทดสอบแล้วทั้งสามตัว)
 10. **ผลของ compile ที่ล้มเหลวถูกจำ 5 วินาที** กัน compile ซ้ำถี่ๆ แต่เวอร์ชันของโฟลเดอร์เปลี่ยนเมื่อไร ลองใหม่ทันที
 11. **ไม่ได้ทำใน phase 1 (ตามแผน):** async jobs, `xlsx`/`csv`, virtualizer, alias ฟอนต์ `TH SarabunPSK`, tenant ที่มี root/bucket ของตัวเอง, Sentry (ใช้ log แบบ structured + metrics แทน), การบล็อก IP ภายในของ http(s) source (ใช้ allowlist ชื่อ host อย่างเดียว)
 12. ผลลัพธ์ถูกสร้างใน memory ทั้งก้อนก่อนตอบ (พอสำหรับรายงานที่จำกัดด้วย `max-pages`) — ถ้ามีรายงานใหญ่มาก ให้ทำ virtualizer/async ใน phase 2
@@ -656,7 +658,7 @@ phase 1 ทำ http(s) แบบ "ไฟล์เดียว" ซึ่ง **�
 | ตัวส่งออก | xlsx: `net.sf.jasperreports.engine.export.ooxml.JRXlsxExporter` (อยู่ใน jar หลัก); csv: `JRCsvExporter` | ตรวจใน 7.0.8 แล้วว่า xlsx ไม่ต้องใช้ `jasperreports-excel-poi` (โมดูลนั้นมีเฉพาะ `.xls` เก่า) จึงไม่เพิ่ม POI กับ dependency ที่ตามมา (xmlbeans, log4j-api ฯลฯ) เข้า jar |
 | ขอบเขต format | `pdf`, `xlsx`, `csv` เท่านั้น (`OutputFormat`); `xls`, `docx`, `html` ตอบ `400 FORMAT_UNSUPPORTED` | ไม่มีผู้ใช้ขอ และแต่ละ format เพิ่มพื้นที่ต้องทดสอบ |
 | ตั้งค่า xlsx | ชีตเดียวต่อเนื่อง (`onePagePerSheet=false`), ตรวจชนิดเซลล์, พื้นหลังหน้าไม่ขาว, ตัดแถว/คอลัมน์ว่างระหว่างกัน | ผลที่คนเอาไปเปิดใน Excel ต้องการ ไม่ใช่สำเนาของหน้ากระดาษ |
-| ไม่บังคับ `ignorePagination` | ปล่อยให้ผู้เขียนรายงานตั้งใน JRXML | JasperReports แยกไม่ได้ว่า `false` ตั้งเองหรือค่าเริ่มต้น และการบังคับจะเปลี่ยนผลของ `max-pages` โดยไม่บอก |
+| ไม่บังคับ `ignorePagination` | ปล่อยให้ผู้เขียนรายงานตั้งใน JRXML | JasperReports แยกไม่ได้ว่า `false` ตั้งเองหรือค่าเริ่มต้น และการบังคับจะเปลี่ยนผลของ `max-pages` โดยไม่บอก (ขีดจำกัดของรายงานที่ตั้งเอง ดู 21) |
 | csv | UTF-8 + BOM (`report.export.csv-bom`, ค่าเริ่มต้น `true`), `,` และ `CRLF` | Excel บน Windows อ่าน UTF-8 ไม่มี BOM เป็นภาษาท้องถิ่น ภาษาไทยจะเพี้ยน; โปรแกรมอื่นข้าม BOM ได้ |
 | `Content-Disposition` | ค่าเริ่มต้น pdf `inline`, xlsx/csv `attachment` (override ได้ด้วย `disposition` ใน request); เติมนามสกุลของ format ให้ถ้า `fileName` ยังไม่มี | เบราว์เซอร์เปิด pdf ได้เอง แต่ไม่ควรพยายามเปิด xlsx |
 
@@ -695,3 +697,24 @@ phase 1 ทำ http(s) แบบ "ไฟล์เดียว" ซึ่ง **�
 - **โมดูล legacy ของ Jaspersoft:** Studio 7 มี `jasperreports-legacy-jrxml-core` (กลุ่ม `com.jaspersoft.jasperreports`, Cloud Software Group) ที่อ่าน JRXML 6 ได้ แต่เป็นโมดูลของ JasperReports Pro (pom ชี้ไปที่ repo `jr-pro-releases` ภายใน ไม่มีบน Maven Central) และโค้ดเรียก `LicenseManager` ก่อนใช้ จึงไม่นำมาใช้หรือแจกจ่ายใน API นี้ และไม่พยายามเลี่ยงการตรวจ license — ข้อความใน §13 ที่ว่า "JR 7 ไม่มี module อ่านรูปแบบเก่า" จึงถูกเฉพาะชุดโอเพนซอร์ส
 - **ตรวจก่อนใช้งานจริง:** `scripts/jrxml-migrate-check.sh` แปลงทั้งโฟลเดอร์, validate, render และเทียบกับ PDF ของระบบเดิม (จำนวนหน้า ข้อความ ภาพของหน้า) ทดลองกับ API ที่รันจริง: PDF ที่เหมือนกันผ่าน, PDF ที่ข้อความต่างกันตก (exit 1) พร้อมแสดง diff
 - ขอบเขตของ endpoint: รับ JSON `{"jrxml": ...}` จำกัดด้วย `report.sources.max-bytes` (ตัวแปลงเองรับได้ 16M ตัวอักษรแต่ถือทั้งไฟล์เป็น DOM จึงจำกัดที่ขอบ API) และเพิ่ม warning ถ้าผลลัพธ์โหลดใน JR 7 ไม่ได้
+
+---
+
+## 21. ขีดจำกัดที่รายงานข้ามไม่ได้ และ read-only ของ PostgreSQL (2026-12-15)
+
+ลองกับ 7.0.8 และ PostgreSQL 16 แล้วพบว่า `max-pages` ไม่มีผลกับรายงาน `ignorePagination`, แถวสูง 0 ใส่ข้อมูลในหน้าเดียวได้ไม่จำกัด, property ใน JRXML แทนค่าของ server ได้ และ `read-only: true` ไม่กันการเขียน คนเขียน JRXML ยังถือว่าเชื่อถือได้ (D2) มาตรการเหล่านี้กันความผิดพลาด ไม่ใช่กันคนเขียนที่ตั้งใจโจมตี
+
+| เรื่อง | การตัดสินใจ | เหตุผล |
+|---|---|---|
+| `ignorePagination` + pdf | ส่ง `MAX_PAGE_HEIGHT` ให้หนึ่งหน้ารวมหน้าของรายงานได้มากที่สุดที่ไม่เกิน 14,400pt แล้วหาร `max-pages` ด้วยจำนวนนั้น (`PageLimits`) | โปรแกรมอ่าน PDF เปิดหน้าที่สูงกว่า 200 นิ้วไม่ได้อยู่แล้ว |
+| `ignorePagination` + xlsx/csv | หน้าเดียวสูง `max-spreadsheet-pages` หน้า เกินแล้วล้ม | ขึ้นหน้าใหม่แล้วหัวคอลัมน์ซ้ำกลางข้อมูล; แยกค่าจาก `max-pages` เพราะไฟล์ข้อมูลยาวกว่าเอกสารมาก |
+| element ต่อหน้า | `PageGuard` สืบทอด `JRSwapFileVirtualizer` นับทุกครั้งที่หน้าเริ่ม block ใหม่ (2,000 element) และนับอีกครั้งเมื่อ fill จบ ขีดจำกัดเพิ่มตามพื้นที่หน้าเทียบกับ A4 | หยุดได้ระหว่าง fill ไม่ว่าแถวจะสูง 0 เพราะอะไร และรายงานสรุปที่ detail ว่างยังพิมพ์ได้ ถ้าปิด virtualizer หรือเนื้อหาอยู่ใน frame ที่เกิน 2,000 element จะตรวจได้เมื่อ fill จบเท่านั้น; คิดตามพื้นที่เพราะมีรายงานข้อมูลที่ตั้ง `pageHeight` สูงมากแทน `ignorePagination` |
+| group footer ท้ายหน้า + `ignorePagination` | pdf ใช้ความสูงหน้าเดิม; xlsx/csv ยอมให้มีหลายหน้าไม่เกิน `max-spreadsheet-pages` รวมรายงานที่มี subreport ซึ่งยังไม่ compile ตอนตั้งขีดจำกัด | engine ขึ้นหน้าใหม่ทุกกลุ่มแม้ไม่แบ่งหน้า การให้หน้าเดียวทำให้รายงานที่เคยออกได้ล้ม |
+| report book (`Part`) | ใช้ `max-pages` เดิม ไม่ส่งความสูงหน้า และให้ element ต่อหน้าเท่า xlsx/csv | JasperReports ไม่ส่ง `MAX_PAGE_HEIGHT` ให้ part |
+| property ที่แทนขีดจำกัด | ปฏิเสธตอน compile ทั้งรายงานหลัก, subreport และ dataset รวม `<propertyExpression>` (`ServerLimits`); โฟลเดอร์ `.jasper` มีเลขรุ่นของการตรวจ (`ReportCompiler.CHECKS`) ไฟล์ที่ compile ก่อนอัปเกรดจึงไม่ถูกใช้ต่อ | ละเลยเงียบๆ จะทำให้คนเขียนเข้าใจว่าค่าที่ตั้งมีผล |
+| read-only ของ PostgreSQL | pool ปิด auto-commit; Hikari rollback ตอนคืน connection | driver บังคับ read-only เฉพาะใน transaction และ rollback ล้างค่า session ที่รายงานเปลี่ยนด้วย ไม่ใช้ `RESET ALL` เพราะลบค่าที่ driver ตั้งตอนต่อ |
+| `statement_timeout` | ตั้งทุกครั้งที่ยืม connection | ครอบ datasource ที่ `read-only: false` ซึ่งไม่มี rollback |
+
+ข้อจำกัดที่เหลือ: part ของ book ที่ตั้ง `ignorePagination` ยังออกเป็นหน้า PDF ยาวได้ถึงขีดจำกัด element; xlsx/csv ของรายงานที่มี subreport หยุดด้วยเวลาก่อนถึงขีดจำกัดจำนวนหน้า; SQL ที่จงใจจบ transaction เองยังเขียนข้อมูลได้ จึงต้องใช้ DB user ที่มีสิทธิ์อ่านอย่างเดียว; expression ที่จองหน่วยความจำเองไม่มีอะไรจำกัด
+
+ทดสอบ: `RenderGuardsTest`, `NoRenderLimitsTest`, `PageLimitsTest`, `PostgresQueryTimeoutTest`

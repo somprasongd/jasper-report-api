@@ -15,6 +15,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +102,28 @@ public class DataSourceRegistry {
         return pools.computeIfAbsent(tenant + "/" + name, key -> create(key, props.datasources().get(name)));
     }
 
+    /**
+     * A connection for one render. On PostgreSQL {@code statement_timeout} is set each time: a report can change it
+     * for the session, and the connection goes back to the pool.
+     */
+    public Connection connect(String tenant, String name) throws SQLException {
+        Connection connection = get(tenant, name).getConnection();
+        long queryTimeoutMs = limits.queryTimeout().toMillis();
+        if (queryTimeoutMs > 0 && isPostgres(tenants.get(tenant).datasources().get(name))) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("SET statement_timeout = " + queryTimeoutMs);
+            } catch (SQLException e) {
+                connection.close();
+                throw e;
+            }
+        }
+        return connection;
+    }
+
+    private static boolean isPostgres(TenantProperties.DatasourceProperties props) {
+        return props.url().startsWith("jdbc:postgresql:");
+    }
+
     /** "tenant/name" of every configured datasource, for health checks. */
     public List<String> allKeys() {
         List<String> keys = new java.util.ArrayList<>();
@@ -125,9 +150,10 @@ public class DataSourceRegistry {
         config.setMinimumIdle(0);
         config.setReadOnly(props.readOnly());
         config.setInitializationFailTimeout(-1); // do not fail the whole API when one database is down at startup
-        long queryTimeoutMs = limits.queryTimeout().toMillis();
-        if (props.url().startsWith("jdbc:postgresql:") && queryTimeoutMs > 0) {
-            config.setConnectionInitSql("SET statement_timeout = " + queryTimeoutMs);
+        if (props.readOnly() && isPostgres(props)) {
+            // PostgreSQL's driver enforces read-only on transactions only, not on auto-commit statements. The pool rolls
+            // the transaction back when the render ends, which also undoes the session settings the report changed.
+            config.setAutoCommit(false);
         }
         return new HikariDataSource(config);
     }

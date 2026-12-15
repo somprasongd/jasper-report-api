@@ -146,8 +146,9 @@ Header: `X-API-Key` (ตามโหมด [API key](#api-key)), `X-Tenant-Id` (
 | `DISPOSITION_INVALID` | 400 | `disposition` ที่ไม่ใช่ `inline`, `attachment` |
 | `LOCALE_INVALID` | 400 (ใน request) / 422 (ใน JRXML) | `locale` ไม่ใช่ language tag เช่น `th`, `en-US` |
 | `REPORT_NOT_FOUND` | 404 | หาไฟล์/bucket ไม่เจอ |
-| `REPORT_COMPILE_FAILED` | 422 | JRXML compile ไม่ผ่าน (รวมถึงเป็นรูปแบบ 6.x) |
-| `PAGE_LIMIT_EXCEEDED` | 422 | เกิน `report.limits.max-pages` |
+| `REPORT_COMPILE_FAILED` | 422 | JRXML compile ไม่ผ่าน (รวมถึงเป็นรูปแบบ 6.x หรือตั้ง property ที่แก้ขีดจำกัดของ server) |
+| `PAGE_LIMIT_EXCEEDED` | 422 | เกิน `report.limits.max-pages` (หรือ `max-spreadsheet-pages` ดู [รูปแบบไฟล์ผลลัพธ์](#รูปแบบไฟล์ผลลัพธ์-pdf--xlsx--csv)) |
+| `PAGE_TOO_FULL` | 422 | หน้าเดียวมี element เกิน `report.limits.max-elements-per-page` เช่น band สูง 0 ที่พิมพ์ซ้ำทุกแถว |
 | `RENDER_BUSY` | 503 + `Retry-After` | ช่อง render เต็มนานเกิน `queue-wait` |
 | `RENDER_TIMEOUT` | 504 | fill นานเกิน `fill-timeout` |
 | `QUERY_TIMEOUT` | 504 | query ใน DB นานเกิน `query-timeout` |
@@ -187,7 +188,12 @@ Header: `X-API-Key` (ตามโหมด [API key](#api-key)), `X-Tenant-Id` (
 | `csv` | `text/csv; charset=UTF-8` | ดาวน์โหลด คั่นด้วย `,` จบบรรทัดด้วย `CRLF` ขึ้นต้นด้วย UTF-8 BOM เพื่อให้ Excel อ่านภาษาไทยได้ (ปิดด้วย `report.export.csv-bom: false`) |
 
 - ใช้ JRXML ไฟล์เดียวกับ PDF และ query เดียวกัน — ตัวส่งออกแปลงสิ่งที่ fill ได้ (`JasperPrint`) เป็นไฟล์ จึง**จัดวางตามหน้ากระดาษของรายงาน** รายงานที่ตั้งใจให้เป็นตารางข้อมูลควรออกแบบให้ field เรียงเป็นคอลัมน์ ไม่ซ้อนทับกัน และตั้ง `ignorePagination="true"` ใน `<jasperReport>` เพื่อไม่ให้ page header/footer แทรกกลางชีต
-- แต่ละ element ยังอยู่ใต้กฎเดิม: `max-pages`, `fill-timeout`, ช่อง render และ virtualizer ใช้กับทุก format; รูป/QR/barcode ใส่ลง xlsx เป็นรูป ส่วน csv มีเฉพาะข้อความ
+- รายงานที่ตั้ง `ignorePagination="true"` ยังอยู่ใต้ขีดจำกัดจำนวนหน้า โดยนับตามความสูงหน้าที่ตั้งใน JRXML:
+  - **pdf:** ใช้ `max-pages` และแบ่งหน้าเมื่อสูงเกิน 14,400 point (200 นิ้ว) ซึ่งเป็นขนาดใหญ่สุดที่โปรแกรมอ่าน PDF เปิดได้ หน้าใหม่พิมพ์ page header, หัวคอลัมน์ และ footer ซ้ำ และทุกหน้าในไฟล์สูงเท่าหน้าที่สูงที่สุด
+  - **xlsx/csv:** ใช้ `max-spreadsheet-pages` (ค่าเริ่มต้น 5000 หน้า) และไม่แบ่งหน้า หัวคอลัมน์จึงไม่แทรกกลางข้อมูล รายงานที่ไม่ได้ตั้ง `ignorePagination` ใช้ `max-pages` เหมือน pdf
+  - group ที่มี `<groupFooter>` และตั้ง `footerPosition` ไว้ท้ายหน้า (`StackAtBottom`, `ForceAtBottom`, `CollateAtBottom`) ขึ้นหน้าใหม่ทุกกลุ่มแม้ตั้ง `ignorePagination` จึงนับหน้าละกลุ่ม xlsx/csv ของรายงานแบบนี้ และของรายงานที่มี subreport มีได้หลายหน้า (ไม่เกิน `max-spreadsheet-pages`) ข้อมูลที่ยาวเกินหนึ่งหน้าจึงขึ้นหน้าใหม่พร้อมหัวคอลัมน์แทนที่จะได้ 422
+  - report book (`sectionType="Part"`) ใช้ `max-pages` และไม่แบ่งหน้าให้ part ที่ยาว เพราะ JasperReports ไม่ส่งความสูงหน้าให้ part ขีดจำกัด element ต่อหน้าของ book จึงคูณด้วย `max-spreadsheet-pages`
+- `max-elements-per-page`, `fill-timeout`, ช่อง render และ virtualizer ใช้กับทุก format; รูป/QR/barcode ใส่ลง xlsx เป็นรูป ส่วน csv มีเฉพาะข้อความ
 - metric `report_render_seconds` มี tag `format` ให้แยกดูได้
 - `.xls` (Excel เก่า), `docx`, `html` ยังไม่รองรับ (ได้ `400 FORMAT_UNSUPPORTED`)
 
@@ -516,7 +522,9 @@ JDBC driver ที่ติดมากับ jar แล้ว (เลือก�
 | MariaDB / MySQL | `jdbc:mariadb://host:3306/db` |
 | SQL Server | `jdbc:sqlserver://host:1433;databaseName=db;encrypt=true` |
 
-- ใช้ user ที่มีสิทธิ์อ่านอย่างเดียว (`readOnly` เปิดเป็นค่าเริ่มต้น แต่การบังคับจริงขึ้นกับ driver จึงอย่าพึ่งแค่ค่านี้)
+- ใช้ user ที่มีสิทธิ์อ่านอย่างเดียว (`read-only` เปิดเป็นค่าเริ่มต้น แต่การบังคับจริงขึ้นกับ driver จึงอย่าพึ่งแค่ค่านี้)
+- **PostgreSQL กับ `read-only: true`:** แต่ละ render ทำใน transaction แบบอ่านอย่างเดียวแล้ว rollback ตอนจบ query ที่เขียนข้อมูลจึงได้ 502 `DATABASE_ERROR` (รวมฟังก์ชันที่ใช้ `CREATE TEMP TABLE` และ `nextval()`) และค่าของ session ที่รายงานเปลี่ยน (`SET`, `set_config`) ไม่ค้างไปถึงรายงานถัดไป transaction เปิดอยู่ตลอดการ fill (ไม่เกิน `fill-timeout`) ถ้า DB ตั้ง `idle_in_transaction_session_timeout` ต้องยาวกว่านั้น รายงานที่ตั้งใจให้เขียนข้อมูลต้องใช้ datasource ที่ตั้ง `read-only: false` ซึ่งตั้งใหม่ให้เฉพาะ `statement_timeout` ค่าอื่นของ session ยังค้างถึงรายงานถัดไป
+- JRXML ตั้ง property (หรือ `<propertyExpression>`) `net.sf.jasperreports.governor.*` และ `net.sf.jasperreports.jdbc.query.timeout` ไม่ได้ (422 `REPORT_COMPILE_FAILED`) เพราะจะแทนค่าใน `report.limits.*`
 - **query timeout:** `report.limits.query-timeout` ถูกส่งให้ JDBC (`Statement.setQueryTimeout`) กับทุก driver และทุก subreport ถ้าเกินจะตอบ 504 `QUERY_TIMEOUT` พร้อมยกเลิก query ใน DB (PostgreSQL มี `statement_timeout` ตั้งเพิ่มที่ connection อีกชั้น) มีเทสต์อัตโนมัติกับ H2 และ PostgreSQL จริง (`PostgresQueryTimeoutTest` ใช้ container) ส่วน MariaDB/MySQL และ SQL Server ยังไม่ได้ลองกับ DB จริง ควรทดสอบ query หนักๆ ก่อนใช้งาน
 - **MariaDB driver กับ MySQL:** ใช้ driver เดียวกันได้ แต่ URL ต้องขึ้นต้น `jdbc:mariadb://` — `jdbc:mysql://` ถูกปฏิเสธ เว้นแต่ต่อท้ายด้วย `?permitMysqlScheme` (ตรวจแล้วกับ driver 3.5.10) ยังไม่ได้ทดสอบกับ MySQL server จริง ถ้าพบปัญหาเฉพาะ MySQL ให้เปลี่ยนไปใช้ `mysql-connector-j` ตามวิธีข้างล่าง (license เป็น GPL-2.0 พร้อม Universal FOSS Exception)
 - **query ใน JRXML ต้องเป็น SQL ของ DB นั้น** รายงานที่เขียนไว้สำหรับ PostgreSQL ไม่ทำงานกับ DB อื่นเอง (เช่น `LIMIT`, `ILIKE`, ชื่อฟังก์ชันวันที่) ผูกรายงานกับ datasource ที่ถูกต้องด้วย `report.datasource` ใน JRXML (ดู [การเลือก datasource](#การเลือก-datasource))
@@ -759,7 +767,9 @@ curl -X POST http://127.0.0.1:8080/api/v1/reports/render -H "X-API-Key: ..." -H 
 | `report.limits.queue-wait` | `10s` | รอช่อง render ได้นานเท่านี้ก่อนตอบ 503 |
 | `report.limits.fill-timeout` | `60s` | เวลา fill สูงสุด (ตัดด้วย governor ของ JasperReports) |
 | `report.limits.query-timeout` | `30s` | เวลา query สูงสุดต่อ statement (JDBC query timeout ทุก driver; `0` = ไม่จำกัด) |
-| `report.limits.max-pages` | `500` | จำนวนหน้าสูงสุด |
+| `report.limits.max-pages` | `500` | จำนวนหน้าสูงสุด (`0` = ไม่จำกัด) |
+| `report.limits.max-spreadsheet-pages` | `5000` | จำนวนหน้าสูงสุดของ xlsx/csv เมื่อรายงานตั้ง `ignorePagination="true"` (นับตามความสูงหน้าใน JRXML; `0` = ไม่จำกัด) |
+| `report.limits.max-elements-per-page` | `10000` | จำนวนข้อความ เส้น และรูปสูงสุดในหนึ่งหน้า A4 หน้าที่ใหญ่กว่ามีได้ตามสัดส่วนพื้นที่ (`0` = ไม่จำกัด) |
 | `report.limits.max-data-size` | `10MB` | ขนาดสูงสุดของ `data` (JSON) ใน request ตรวจหลังแปลง JSON แล้ว |
 | `report.export.csv-bom` | `true` | ใส่ UTF-8 BOM หน้าไฟล์ CSV (Excel ต้องใช้เพื่ออ่านภาษาไทย) |
 | `report.virtualizer.enabled` | `true` | เก็บหน้าของรายงานใหญ่ไว้ในไฟล์ชั่วคราวระหว่าง fill ดู [รายงานขนาดใหญ่](#รายงานขนาดใหญ่-virtualizer) |

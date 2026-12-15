@@ -75,7 +75,12 @@ public record ReportProperties(
             @DefaultValue("10s") Duration queueWait,
             @DefaultValue("60s") Duration fillTimeout,
             @DefaultValue("30s") Duration queryTimeout,
+            /** 0 = no limit. */
             @DefaultValue("500") int maxPages,
+            /** Same for xlsx and csv of a report with ignorePagination="true", in pages of the report's own height. 0 = no limit. */
+            @DefaultValue("5000") int maxSpreadsheetPages,
+            /** Texts, lines and images one A4 page may hold (a larger page in proportion): stops rows that take no height. 0 = no limit. */
+            @DefaultValue("10000") int maxElementsPerPage,
             /** Largest {@code data} (JSON) a render request may carry. */
             @DefaultValue("10MB") DataSize maxDataSize) {
     }

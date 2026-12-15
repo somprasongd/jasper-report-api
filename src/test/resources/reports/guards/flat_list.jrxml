@@ -1,0 +1,30 @@
+<jasperReport name="flat_list" language="groovy" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d1001">
+	<property name="report.datasource" value="opd"/>
+	<parameter name="rows" class="java.lang.Integer"/>
+	<dataset name="lines" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d1002">
+		<parameter name="rows" class="java.lang.Integer"/>
+		<query language="sql"><![CDATA[select x from system_range(1, $P{rows})]]></query>
+		<field name="x" class="java.lang.Long"/>
+	</dataset>
+	<query language="sql"><![CDATA[select 1 as one]]></query>
+	<field name="one" class="java.lang.Integer"/>
+	<title height="60">
+		<element kind="frame" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d1006" x="0" y="0" width="300" height="30">
+			<element kind="component" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d1003" x="0" y="0" width="300" height="30">
+				<component kind="list">
+					<datasetRun uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d1004" subDataset="lines">
+						<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+						<parameter name="rows">
+							<expression><![CDATA[$P{rows}]]></expression>
+						</parameter>
+					</datasetRun>
+					<contents height="0" width="300">
+						<element kind="textField" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d1005" x="0" y="0" width="200" height="0">
+							<expression><![CDATA[$F{x}]]></expression>
+						</element>
+					</contents>
+				</component>
+			</element>
+		</element>
+	</title>
+</jasperReport>

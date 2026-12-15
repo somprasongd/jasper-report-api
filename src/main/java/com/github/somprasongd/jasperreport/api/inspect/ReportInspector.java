@@ -1,6 +1,7 @@
 package com.github.somprasongd.jasperreport.api.inspect;
 
 import com.github.somprasongd.jasperreport.api.compile.ReportCompiler;
+import com.github.somprasongd.jasperreport.api.compile.ServerLimits;
 import com.github.somprasongd.jasperreport.api.datasource.DataSourceRegistry;
 import com.github.somprasongd.jasperreport.api.params.ParameterBinder;
 import com.github.somprasongd.jasperreport.api.render.DatasourceSelector;
@@ -190,6 +191,8 @@ public class ReportInspector {
                 while (m.find()) {
                     fonts.add(m.group(1));
                 }
+                ServerLimits.namedIn(text).ifPresent(property -> warnings.add(name + ": sets " + property
+                        + ", which belongs to the server (report.limits.*): rendering it is refused"));
                 if (text.contains("$P!{")) {
                     warnings.add(name + ": uses $P!{...} which splices the value into SQL text (SQL injection risk if it comes from a client)");
                 }

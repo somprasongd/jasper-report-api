@@ -7,6 +7,24 @@ Add entries under `## [Unreleased]` as you work; `make release` moves them into 
 
 ## [Unreleased]
 
+### Added
+- `report.limits.max-spreadsheet-pages` (default 5000): the page limit of xlsx and csv for reports with `ignorePagination="true"`, counted in pages of the report's own height.
+- `report.limits.max-elements-per-page` (default 10000) and the error code 422 `PAGE_TOO_FULL`; see Changed.
+- `0` switches off `max-pages`, `max-spreadsheet-pages` and `max-elements-per-page`.
+- `POST /api/v1/reports/validate` warns about files that set a property which belongs to the server's limits.
+
+### Changed
+- **PostgreSQL datasources with `read-only: true` (the default) really refuse writes.** Each render runs in one read-only transaction that is rolled back at the end. A report whose query inserts, calls `nextval()` or a function that runs `CREATE TEMP TABLE` now answers 502 `DATABASE_ERROR`; give it a datasource with `read-only: false`. If the database sets `idle_in_transaction_session_timeout`, keep it longer than `report.limits.fill-timeout`.
+- **A JRXML that sets `net.sf.jasperreports.governor.*` or `net.sf.jasperreports.jdbc.query.timeout`** (as a property or a property expression) is refused with 422 `REPORT_COMPILE_FAILED`: it replaced the server's `report.limits.*`. Remove it from the report.
+- **Reports with `ignorePagination="true"` have a page limit**: `max-pages` for pdf, `max-spreadsheet-pages` for xlsx and csv. Raise them if a long export now answers 422 `PAGE_LIMIT_EXCEEDED`. Not covered: the parts of a report book, and xlsx/csv of a report with a sub-report or with group footers at the bottom of the page, which go on to a second long page instead. A pdf also starts a new page at 14,400pt (200 inches), the largest page PDF readers open, with the page and column headers and footers repeated.
+- **A page may hold 10,000 texts, lines and images per A4 of its area** (`max-elements-per-page`; times `max-spreadsheet-pages` in a report book); more answers 422 `PAGE_TOO_FULL`. It stops reports whose rows have no height and therefore never start a new page.
+
+### Fixed
+- `report.limits.max-pages` had no effect on reports with `ignorePagination="true"`.
+- `read-only: true` did not stop a report from writing to PostgreSQL.
+- A session setting changed by one report stayed on the pooled PostgreSQL connection for the next one. With `read-only: true` every setting is undone; with `read-only: false` only `statement_timeout` is set again.
+- A sub-report loaded through `SUBREPORT_DIR` that does not compile answers with its own error (422 `REPORT_COMPILE_FAILED`) instead of 500 "Resource not found".
+
 ## [0.4.0] - 2026-10-07
 
 ### Added

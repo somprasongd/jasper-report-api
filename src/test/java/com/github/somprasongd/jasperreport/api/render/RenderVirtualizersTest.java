@@ -43,7 +43,7 @@ class RenderVirtualizersTest {
 
     @Test
     void swapFileLivesUntilTheRenderIsClosed() throws Exception {
-        try (RenderVirtualizers.Swap swap = virtualizers(null, null).open()) {
+        try (RenderVirtualizers.Swap swap = virtualizers(null, null).open(0)) {
             assertThat(swap.virtualizer()).isNotNull();
             assertThat(files()).isEqualTo(1);
         }
@@ -52,7 +52,7 @@ class RenderVirtualizersTest {
 
     @Test
     void disabledMeansNoVirtualizerAndNoFile() throws Exception {
-        try (RenderVirtualizers.Swap swap = virtualizers("report.virtualizer.enabled", "false").open()) {
+        try (RenderVirtualizers.Swap swap = virtualizers("report.virtualizer.enabled", "false").open(0)) {
             assertThat(swap.virtualizer()).isNull();
             swap.readOnly(); // harmless without a virtualizer
         }
@@ -63,7 +63,7 @@ class RenderVirtualizersTest {
     void anUnusableDirectoryFallsBackToRenderingWithoutVirtualizer() throws Exception {
         Path blocked = Files.writeString(dir.resolve("a-file"), "not a directory");
         RenderVirtualizers virtualizers = virtualizers(Map.of("report.virtualizer.directory", blocked.resolve("swap").toString()));
-        try (RenderVirtualizers.Swap swap = virtualizers.open()) {
+        try (RenderVirtualizers.Swap swap = virtualizers.open(0)) {
             assertThat(swap.virtualizer()).isNull();
         }
     }

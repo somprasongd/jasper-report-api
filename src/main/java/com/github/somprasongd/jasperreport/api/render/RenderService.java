@@ -49,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TimeZone;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -98,7 +99,7 @@ public class RenderService {
         String outcome = "error";
         long start = System.nanoTime();
         acquire();
-        try (RenderVirtualizers.Swap swap = virtualizers.open()) {
+        try {
             ResolvedBundle bundle = sources.resolve(request.mainReport().url(), subReportSources(request.subReports()),
                     localeSelector.hints(request.locale()));
             reportName = stripExtension(bundle.mainFile());
@@ -110,13 +111,19 @@ public class RenderService {
             Map<String, Object> params = new HashMap<>(binder.bind(report, request.parameters()));
             addSystemParameters(params, report, bundle, request, locale);
 
-            if (swap.virtualizer() != null) {
-                params.put(JRParameter.REPORT_VIRTUALIZER, swap.virtualizer());
+            PageLimits pages = PageLimits.of(report, format, properties.limits());
+            if (pages.maxPageHeight() != null) {
+                params.put(JRParameter.MAX_PAGE_HEIGHT, pages.maxPageHeight());
             }
-
-            JasperPrint print = fill(report, params, plan, request, tenant, bundle);
-            swap.readOnly();
-            byte[] content = export(print, format);
+            byte[] content;
+            try (RenderVirtualizers.Swap swap = virtualizers.open(pages.pageElements())) {
+                if (swap.virtualizer() != null) {
+                    params.put(JRParameter.REPORT_VIRTUALIZER, swap.virtualizer());
+                }
+                JasperPrint print = fill(report, params, plan, request, tenant, bundle, pages);
+                swap.readOnly();
+                content = export(print, format);
+            }
             outcome = "success";
             return new RenderResult(content, format.contentType(), fileName(request, reportName, format), bundle.version(),
                     locale.toLanguageTag(), inline);
@@ -185,7 +192,7 @@ public class RenderService {
     }
 
     private JasperPrint fill(JasperReport report, Map<String, Object> params, DataPlan plan, RenderRequest request, String tenant,
-                             ResolvedBundle bundle) {
+                             ResolvedBundle bundle, PageLimits pages) {
         String datasourceName = plan.datasource();
         LocalJasperReportsContext context = new LocalJasperReportsContext(DefaultJasperReportsContext.getInstance());
         ReportProperties.Limits limits = properties.limits();
@@ -196,7 +203,7 @@ public class RenderService {
         context.setProperty("net.sf.jasperreports.governor.timeout.enabled", "true");
         context.setProperty("net.sf.jasperreports.governor.timeout", String.valueOf(limits.fillTimeout().toMillis()));
         context.setProperty("net.sf.jasperreports.governor.max.pages.enabled", "true");
-        context.setProperty("net.sf.jasperreports.governor.max.pages", String.valueOf(limits.maxPages()));
+        context.setProperty("net.sf.jasperreports.governor.max.pages", String.valueOf(pages.filledPages()));
         if (plan.kind() == DataPlan.Kind.DATABASE && !limits.queryTimeout().isZero()) {
             // Statement.setQueryTimeout (seconds) works on every JDBC driver and cancels the query in the database;
             // it also covers sub-reports, which fill under the same context
@@ -205,9 +212,9 @@ public class RenderService {
         }
         try {
             JasperFillManager filler = JasperFillManager.getInstance(context);
-            return switch (plan.kind()) {
+            JasperPrint print = switch (plan.kind()) {
                 case DATABASE -> {
-                    try (Connection connection = datasources.get(tenant, datasourceName).getConnection()) {
+                    try (Connection connection = datasources.connect(tenant, datasourceName)) {
                         yield filler.fill(report, params, connection);
                     }
                 }
@@ -218,11 +225,13 @@ public class RenderService {
                     yield filler.fill(report, params);
                 }
             };
+            PageGuard.check(print, pages.pageElements());
+            return print;
         } catch (SQLException e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "DATABASE_ERROR",
                     "database '" + tenant + "/" + datasourceName + "' failed: " + rootMessage(e), e);
         } catch (JRException | RuntimeException e) {
-            throw mapFillFailure(e, tenant, datasourceName);
+            throw mapFillFailure(e, tenant, datasourceName, pages, bundle);
         } finally {
             JRResourcesUtil.resetClassLoader();
         }
@@ -238,7 +247,7 @@ public class RenderService {
         return bytes;
     }
 
-    private ApiException mapFillFailure(Throwable failure, String tenant, String datasourceName) {
+    private ApiException mapFillFailure(Throwable failure, String tenant, String datasourceName, PageLimits pages, ResolvedBundle bundle) {
         for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof ApiException api) {
                 return api;
@@ -249,7 +258,12 @@ public class RenderService {
             }
             if (t instanceof MaxPagesGovernorException) {
                 return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAGE_LIMIT_EXCEEDED",
-                        "report exceeded the limit of " + properties.limits().maxPages() + " pages", failure);
+                        "report exceeded the limit of " + pages.reportPages() + " pages", failure);
+            }
+            if (t instanceof PageGuard.PageTooFullException) {
+                return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAGE_TOO_FULL", t.getMessage()
+                        + " (report.limits.max-elements-per-page);"
+                        + " check for rows of height 0, which never start a new page", failure);
             }
             if (t instanceof SQLException sql && isQueryTimeout(sql)) {
                 return new ApiException(HttpStatus.GATEWAY_TIMEOUT, "QUERY_TIMEOUT",
@@ -260,6 +274,10 @@ public class RenderService {
                 return new ApiException(HttpStatus.BAD_GATEWAY, "DATABASE_ERROR",
                         "database '" + tenant + "/" + datasourceName + "' failed: " + rootMessage(t), failure);
             }
+        }
+        Optional<ApiException> skipped = compiler.skippedSubreport(bundle, rootMessage(failure));
+        if (skipped.isPresent()) {
+            return skipped.get();
         }
         log.error("Report fill failed", failure);
         return new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "report fill failed: " + rootMessage(failure), failure);

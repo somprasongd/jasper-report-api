@@ -26,6 +26,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -39,7 +41,11 @@ import java.util.stream.Stream;
 public class ReportCompiler {
 
     private static final Logger log = LoggerFactory.getLogger(ReportCompiler.class);
+    private static final Pattern JASPER_FILE = Pattern.compile("([^/\\\\]+)\\.jasper\\b");
     private static final Pattern SAFE_NAME = Pattern.compile("[\\p{L}\\p{N}_.\\- ]+");
+
+    /** Raise it when {@link #compile} starts to refuse more: saved .jasper files outlive an upgrade and are not checked again. */
+    private static final String CHECKS = "2";
 
     private final Cache<String, JasperReport> compiled;
     private final Cache<String, ApiException> failures = Caffeine.newBuilder()
@@ -49,7 +55,7 @@ public class ReportCompiler {
 
     public ReportCompiler(ReportProperties properties, MeterRegistry meters) {
         this.compiled = Caffeine.newBuilder().maximumSize(properties.cache().maxEntries()).build();
-        this.workDir = Path.of(properties.cache().workDir()).toAbsolutePath().normalize().resolve("jasper");
+        this.workDir = Path.of(properties.cache().workDir()).toAbsolutePath().normalize().resolve("jasper").resolve(CHECKS);
         this.meters = meters;
     }
 
@@ -92,10 +98,17 @@ public class ReportCompiler {
         }
         try (InputStream in = Files.newInputStream(file)) {
             log.info("Compiling {}", file);
-            return JasperCompileManager.getInstance(DefaultJasperReportsContext.getInstance()).compile(in);
+            JasperReport report = JasperCompileManager.getInstance(DefaultJasperReportsContext.getInstance()).compile(in);
+            ServerLimits.overriddenBy(report).ifPresent(property -> {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_COMPILE_FAILED", file.getFileName() + " sets "
+                        + property + ": the limits are the server's (report.limits.*), remove the property");
+            });
+            return report;
         } catch (JRException e) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_COMPILE_FAILED",
                     "cannot compile " + file.getFileName() + ": " + rootMessage(e) + formatHint(file, e), e);
+        } catch (ApiException e) {
+            throw e;
         } catch (RuntimeException e) {
             // the JR 7 loader throws unchecked exceptions for content it refuses, such as a query language it has no executer for
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_COMPILE_FAILED",
@@ -159,6 +172,23 @@ public class ReportCompiler {
             }
         }
         return dir;
+    }
+
+    /**
+     * Why the {@code .jasper} file an engine message names is missing from {@link #subreportDirectory}: a sub-report
+     * that does not compile is only skipped there, because another report of the folder may be the one that uses it.
+     */
+    public Optional<ApiException> skippedSubreport(ResolvedBundle bundle, String message) {
+        Matcher file = JASPER_FILE.matcher(message);
+        if (!file.find() || !listOtherJrxml(bundle).contains(file.group(1) + ".jrxml")) {
+            return Optional.empty();
+        }
+        try {
+            named(bundle, file.group(1));
+            return Optional.empty();
+        } catch (ApiException e) {
+            return Optional.of(e);
+        }
     }
 
     private List<String> listOtherJrxml(ResolvedBundle bundle) {

@@ -1,0 +1,17 @@
+<jasperReport name="calls_footer_at_bottom" ignorePagination="true" language="groovy" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d4001">
+	<property name="report.datasource" value="opd"/>
+	<parameter name="SUBREPORTS" class="java.util.Map"/>
+	<query language="sql"><![CDATA[select 1 as x]]></query>
+	<field name="x" class="java.lang.Integer"/>
+	<title height="120" splitType="Stretch">
+		<element kind="frame" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d4003" x="0" y="0" width="555" height="60">
+			<element kind="subreport" uuid="9e4f5a64-0b1e-4c5e-9d11-6a0d2d3d4002" x="0" y="0" width="555" height="60">
+				<parameter name="rows">
+					<expression><![CDATA[100]]></expression>
+				</parameter>
+				<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+				<expression><![CDATA[((net.sf.jasperreports.engine.JasperReport)$P{SUBREPORTS}.get("footer_at_bottom"))]]></expression>
+			</element>
+		</element>
+	</title>
+</jasperReport>
