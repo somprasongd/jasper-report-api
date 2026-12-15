@@ -7,6 +7,8 @@ Add entries under `## [Unreleased]` as you work; `make release` moves them into 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 ### Added
 - `report.limits.max-spreadsheet-pages` (default 5000): the page limit of xlsx and csv for reports with `ignorePagination="true"`, counted in pages of the report's own height.
 - `report.limits.max-elements-per-page` (default 10000) and the error code 422 `PAGE_TOO_FULL`; see Changed.
@@ -80,7 +82,8 @@ First release.
 - Docker image and a one-command demo (`make dev-up`) with PostgreSQL sample data and rustfs.
 - Release workflow: a `v*` tag builds the jar, publishes the image to GHCR and creates a GitHub Release.
 
-[Unreleased]: https://github.com/somprasongd/jasper-report-api/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/somprasongd/jasper-report-api/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/somprasongd/jasper-report-api/compare/v0.1.0...v0.2.0
